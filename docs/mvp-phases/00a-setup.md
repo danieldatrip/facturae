@@ -43,12 +43,12 @@ gh repo create danieldatrip/facturae --private --source=. --remote=origin
 - Cualquier módulo de negocio
 
 ## Sanity checks
-- [ ] `npm run dev` en `apps/admin` carga en `localhost:5173`
-- [ ] `sam local start-api` responde `{ status: "ok" }` en `/health`
-- [ ] `.env.local.example` documenta todas las variables (Clerk, RDS, Secrets, integraciones)
-- [ ] El repo existe en GitHub y el primer push a `main` está hecho
+- [x] `npm run dev` en `apps/admin` carga en `localhost:5173`
+- [ ] `npm run dev:api` responde `{ status: "ok" }` en `/health`
+- [x] `.env.local.example` documenta todas las variables (Clerk, RDS, Secrets, integraciones)
+- [x] El repo existe en GitHub y el primer push a `main` está hecho
 - [ ] `tsc --noEmit` limpio en ambos workspaces
-- [ ] No existe ningún `template.yaml` duplicado fuera de `infra/`
+- [x] No existe ningún `template.yaml` duplicado fuera de `infra/`
 
 ## Dependencias
 Ninguna. Es la primera fase.

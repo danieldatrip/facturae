@@ -1,0 +1,34 @@
+{
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "name": "facturae",
+  "private": true,
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev:admin": "npm run dev --workspace apps/admin",
+    "build:admin": "npm run build --workspace apps/admin",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "dev:api": "sam build -t infra/template.yaml && sam local start-api -t .aws-sam/build/template.yaml",
+    "build:api": "sam build -t infra/template.yaml"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danieldatrip/facturae.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/danieldatrip/facturae/issues"
+  },
+  "homepage": "https://github.com/danieldatrip/facturae#readme"
+}

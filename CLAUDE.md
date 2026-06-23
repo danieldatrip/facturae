@@ -18,7 +18,7 @@ npm run dev --workspace apps/admin      # Vite dev server (localhost:5173)
 npm run build --workspace apps/admin
 
 # Backend (apps/api)
-sam local start-api -t infra/template.yaml
+npm run dev:api
 sam build -t infra/template.yaml && sam deploy
 
 # BD (packages/db)
