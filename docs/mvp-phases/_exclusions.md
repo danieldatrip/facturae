@@ -25,6 +25,16 @@ a menos que se indique explícitamente en una fase posterior.
 - **Gancho para reintroducir:** Todas las tablas ya tienen `user_id`; activar RLS es agregar políticas, no rediseñar.
 - **Cuándo:** Antes de abrir multi-cuenta (es prerequisito de seguridad de esa fase).
 
+## Custodia permanente del CSD
+- **Por qué se difiere:** Guardar `.cer`, `.key` y password del emisor aumenta riesgo y costo de secretos. En el MVP, Facturapi custodia lo necesario para timbrar.
+- **Gancho para reintroducir:** `user_csd_certificates` conserva metadata del certificado; si se cambia de PAC, diseñar KMS/envelope encryption.
+- **Cuándo:** Solo si el producto necesita operar con otro PAC o firmar directamente.
+
+## Aurora provisionado, RDS Proxy y read replicas
+- **Por qué se difiere:** Son útiles con tráfico/concurrencia real, pero encarecen el MVP antes de validar demanda.
+- **Gancho para reintroducir:** El SQL es PostgreSQL portable y los Lambdas usan `apps/api/src/lib/db.ts`.
+- **Cuándo:** Cuando haya métricas de saturación de conexiones, latencia o volumen.
+
 ## App móvil nativa del panel
 - **Por qué se difiere:** El panel web responsive cubre el MVP. El emisor opera por WhatsApp, no necesita app.
 - **Gancho para reintroducir:** El backend es API-first (Lambda + API Gateway); una app consume las mismas APIs.

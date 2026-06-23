@@ -1,13 +1,14 @@
-# ERD — Facturae (v5)
+# ERD — Facturae (v6)
 
-Modelo de datos completo: 17 tablas en 6 dominios. Código en sintaxis **Eraser**
+Modelo de datos completo: **20 tablas** en 6 dominios. Código en sintaxis **Eraser**
 (diagram-as-code) — pegar en [eraser.io](https://eraser.io) para visualizar.
 
 Convenciones: tablas en plural snake_case, `id uuid` PK siempre, `created_at`/`updated_at`
 en toda tabla, FK del lado muchos, m:n con tabla intermedia. Scoping por `user_id`.
+Los montos usan `numeric(12,2)` y tasas `numeric(5,4)`.
 
 ```eraser
-title Facturae Database Schema v5
+title Facturae Database Schema v6
 
 // ============================================
 // DOMAIN 1 — Identity & Account
@@ -15,6 +16,7 @@ title Facturae Database Schema v5
 users [icon: user, color: blue] {
   id uuid pk
   clerk_user_id string unique
+  stripe_customer_id string
   phone_number string unique
   email string
   full_name string
@@ -35,22 +37,24 @@ user_fiscal_profiles [icon: file-text, color: blue] {
   postal_code string
   is_default boolean
   facturapi_organization_id string
+  facturapi_api_key_secret_arn string
+  facturapi_mode enum
   created_at timestamp
   updated_at timestamp
   deleted_at timestamp
 }
 
-user_credentials_ref [icon: lock, color: red] {
+user_csd_certificates [icon: lock, color: red] {
   id uuid pk
   user_fiscal_profile_id uuid fk
-  cer_secret_arn string
-  key_secret_arn string
-  password_secret_arn string
+  provider enum
   certificate_serial string
   certificate_expires_at timestamp
+  uploaded_to_provider_at timestamp
   status enum
   created_at timestamp
   updated_at timestamp
+  deleted_at timestamp
 }
 
 // ============================================
@@ -59,6 +63,7 @@ user_credentials_ref [icon: lock, color: red] {
 clients [icon: users, color: green] {
   id uuid pk
   user_id uuid fk
+  facturapi_customer_id string
   rfc string
   legal_name string
   tax_regime string
@@ -67,6 +72,8 @@ clients [icon: users, color: green] {
   email string
   whatsapp_number string
   source enum
+  validation_status enum
+  sat_validated_at timestamp
   invoices_count int
   created_at timestamp
   updated_at timestamp
@@ -80,8 +87,8 @@ catalog_items [icon: tag, color: green] {
   description string
   sat_product_key string
   sat_unit_key string
-  unit_price decimal
-  tax_rate decimal
+  unit_price numeric
+  tax_rate numeric
   tax_object string
   sat_key_validated_at timestamp
   times_used int
@@ -99,20 +106,26 @@ invoices [icon: file, color: yellow] {
   user_fiscal_profile_id uuid fk
   client_id uuid fk
   source_message_id uuid fk
+  source_channel enum
+  idempotency_key string unique
   facturapi_invoice_id string
   uuid_fiscal string
   series string
   folio string
   cfdi_use string
-  subtotal decimal
-  tax_total decimal
-  total decimal
+  subtotal numeric
+  tax_total numeric
+  total numeric
   currency string
   status enum
   payment_method string
   payment_form string
   pdf_s3_reference string
   xml_s3_reference string
+  stamping_attempts int
+  last_error_code string
+  last_error_message text
+  last_error_at timestamp
   stamped_at timestamp
   cancelled_at timestamp
   created_at timestamp
@@ -127,13 +140,13 @@ invoice_items [icon: list, color: yellow] {
   description string
   sat_product_key string
   sat_unit_key string
-  quantity decimal
-  unit_price decimal
-  tax_rate decimal
+  quantity numeric
+  unit_price numeric
+  tax_rate numeric
   tax_object string
-  subtotal decimal
-  tax_amount decimal
-  total decimal
+  subtotal numeric
+  tax_amount numeric
+  total numeric
   created_at timestamp
   updated_at timestamp
 }
@@ -143,8 +156,11 @@ invoice_recipients [icon: send, color: yellow] {
   invoice_id uuid fk
   channel enum
   destination string
+  external_message_id string
   sent_at timestamp
+  delivered_at timestamp
   status enum
+  last_error_message text
   created_at timestamp
   updated_at timestamp
 }
@@ -157,7 +173,10 @@ plans [icon: grid, color: purple] {
   code string unique
   name string
   type enum
-  price decimal
+  billing_interval enum
+  stripe_price_id string
+  price numeric
+  currency string
   invoice_count int
   credits_expire_days int
   features jsonb
@@ -170,7 +189,8 @@ subscriptions [icon: repeat, color: purple] {
   id uuid pk
   user_id uuid fk
   plan_id uuid fk
-  stripe_subscription_id string
+  stripe_subscription_id string unique
+  stripe_customer_id string
   status enum
   current_period_start timestamp
   current_period_end timestamp
@@ -187,7 +207,7 @@ credit_packages [icon: credit-card, color: purple] {
   payment_id uuid fk
   subscription_id uuid fk
   source enum
-  credits_purchased int
+  credits_granted int
   credits_remaining int
   expires_at timestamp
   purchased_at timestamp
@@ -200,17 +220,22 @@ credit_transactions [icon: activity, color: purple] {
   user_id uuid fk
   credit_package_id uuid fk
   invoice_id uuid fk
+  payment_id uuid fk
+  idempotency_key string unique
   type enum
   amount int
   balance_after int
+  metadata jsonb
   created_at timestamp
+  updated_at timestamp
 }
 
 payments [icon: dollar-sign, color: purple] {
   id uuid pk
   user_id uuid fk
-  stripe_payment_intent_id string
-  amount decimal
+  stripe_checkout_session_id string unique
+  stripe_payment_intent_id string unique
+  amount numeric
   currency string
   payment_method_type enum
   status enum
@@ -228,6 +253,7 @@ whatsapp_sessions [icon: message-circle, color: orange] {
   user_id uuid fk
   phone_number string
   current_state string
+  pending_invoice_id uuid fk
   context_data jsonb
   last_message_at timestamp
   created_at timestamp
@@ -237,14 +263,17 @@ whatsapp_sessions [icon: message-circle, color: orange] {
 messages [icon: message-square, color: orange] {
   id uuid pk
   whatsapp_session_id uuid fk
+  webhook_event_id uuid fk
   user_id uuid fk
   role enum
   content text
-  media_url string
+  media_s3_reference string
   media_type string
   whatsapp_message_id string
   archived boolean
+  processed_at timestamp
   created_at timestamp
+  updated_at timestamp
 }
 
 user_memory [icon: brain, color: orange] {
@@ -281,14 +310,18 @@ constancia_extractions [icon: camera, color: orange] {
   user_fiscal_profile_id uuid fk
   client_id uuid fk
   source_file_s3_reference string
+  source_file_expires_at timestamp
   extraction_status enum
   extracted_data jsonb
-  confidence_score decimal
+  schema_version string
+  confidence_score numeric
   required_manual_correction boolean
   ai_provider enum
   ai_model string
-  extraction_cost decimal
+  extraction_cost numeric
+  last_error_message text
   created_at timestamp
+  updated_at timestamp
 }
 
 audit_logs [icon: shield, color: red] {
@@ -301,24 +334,30 @@ audit_logs [icon: shield, color: red] {
   user_agent string
   metadata jsonb
   created_at timestamp
+  updated_at timestamp
 }
 
 webhook_events [icon: webhook, color: red] {
   id uuid pk
   source enum
-  external_event_id string unique
+  external_event_id string
   event_type string
   payload jsonb
+  signature_validated boolean
   processing_status enum
+  processing_attempts int
+  last_error_code string
+  last_error_message text
   processed_at timestamp
   created_at timestamp
+  updated_at timestamp
 }
 
 // ============================================
 // RELATIONSHIPS
 // ============================================
 users.id < user_fiscal_profiles.user_id
-user_fiscal_profiles.id - user_credentials_ref.user_fiscal_profile_id
+user_fiscal_profiles.id < user_csd_certificates.user_fiscal_profile_id
 
 users.id < clients.user_id
 users.id < catalog_items.user_id
@@ -340,10 +379,13 @@ subscriptions.id < credit_packages.subscription_id
 users.id < credit_transactions.user_id
 credit_packages.id < credit_transactions.credit_package_id
 invoices.id < credit_transactions.invoice_id
+payments.id < credit_transactions.payment_id
 users.id < payments.user_id
 
 users.id < whatsapp_sessions.user_id
+invoices.id - whatsapp_sessions.pending_invoice_id
 whatsapp_sessions.id < messages.whatsapp_session_id
+webhook_events.id < messages.webhook_event_id
 users.id < messages.user_id
 users.id - user_memory.user_id
 
@@ -357,25 +399,48 @@ users.id < audit_logs.user_id
 
 ## Notas de implementación (lo que el diagrama no dibuja)
 
-**UNIQUE compuestos**
-- `clients(user_id, rfc)` — un emisor no duplica el mismo RFC de cliente
-- `invoices(user_fiscal_profile_id, series, folio)` — folio consecutivo por perfil
-- `user_memory(user_id)` — una sola memoria viva por usuario (relación 1:1)
-- `webhook_events(external_event_id)` — el seguro de idempotencia
+**UNIQUE / índices importantes**
+- `clients(user_id, rfc) WHERE deleted_at IS NULL` — un emisor no duplica clientes activos.
+- `user_fiscal_profiles(user_id) WHERE is_default = true AND deleted_at IS NULL` — un default activo.
+- `invoices(user_fiscal_profile_id, series, folio) WHERE deleted_at IS NULL` — folio por perfil.
+- `user_memory(user_id)` — una sola memoria viva por usuario.
+- `webhook_events(source, external_event_id)` — idempotencia por proveedor.
+- `credit_transactions(idempotency_key)` — evita doble consumo/deposito.
+- `credit_transactions(invoice_id, type) WHERE invoice_id IS NOT NULL AND type IN ('consume','refund')`
+  para controlar cargos/reembolsos por factura.
+
+**Campos nullable intencionales**
+- `whatsapp_sessions.user_id` y `messages.user_id` pueden ser `NULL` para números desconocidos.
+- `source_message_id` solo existe cuando la factura nace de WhatsApp.
+- `payment_id`, `subscription_id`, `invoice_id` en créditos dependen del tipo de movimiento.
+- `user_fiscal_profile_id` y `client_id` en `constancia_extractions` son excluyentes según `target_type`.
+
+**Checks recomendados**
+- `credit_packages.credits_remaining >= 0`
+- `credit_packages.credits_remaining <= credit_packages.credits_granted`
+- `invoice_items.quantity > 0`
+- `invoice_items.unit_price >= 0`
+- `catalog_items.unit_price >= 0`
+- `payments.amount >= 0`
+- `constancia_extractions.target_type = 'fiscal_profile'` exige `user_fiscal_profile_id`
+- `constancia_extractions.target_type = 'client'` exige `client_id`
 
 **Derivados (no se capturan; son cálculo/cache)**
-- Balance de créditos = suma de `credit_packages.credits_remaining` de buckets vigentes.
-  La fuente de verdad es `credit_transactions` (ledger inmutable).
-- `clients.invoices_count`, `catalog_items.times_used` = contadores por trigger.
-- Excepción: `invoices.total`/`subtotal`/`tax_total` SÍ se guardan — son snapshot fiscal
-  que Facturapi devuelve al timbrar (no se recalculan).
+- Balance disponible = suma de `credit_packages.credits_remaining` de buckets vigentes.
+  La fuente de verdad auditada es `credit_transactions`; `credits_remaining` es cache transaccional.
+- `clients.invoices_count`, `catalog_items.times_used` = contadores por trigger o actualización
+  controlada desde la lógica de timbrado.
+- Excepción: `invoices.total`/`subtotal`/`tax_total` SÍ se guardan — son snapshot fiscal que
+  Facturapi devuelve al timbrar.
 
-**Secretos (NO en la BD)**
-- CSD del emisor → S3 + Secrets Manager; `user_credentials_ref` solo guarda los ARN.
-- API keys de Facturapi/WhatsApp/Stripe/Gemini/Anthropic → Secrets Manager a nivel app.
+**Secretos y archivos sensibles**
+- CSD del emisor → uso temporal durante onboarding; no se conserva después de configurarlo en Facturapi.
+- API keys de Facturapi/WhatsApp/Stripe/Gemini/Anthropic → Secrets Manager.
+- PDFs/XML finales → S3 cifrado.
+- CSF/PDFs recibidos para extracción → S3 temporal con lifecycle policy.
 
-**webhook_events sin FK:** es la zona de aterrizaje cruda de eventos externos (WhatsApp,
-Stripe) antes de resolverlos. Idempotencia por `external_event_id`.
+**webhook_events sin FK propia:** es la zona de aterrizaje cruda de eventos externos antes de
+resolverlos. Otras tablas pueden referenciar un evento ya registrado para trazabilidad.
 
-**RLS:** el MVP hace scoping en capa de app (toda query filtra por `user_id` del JWT de
-Clerk). Postgres RLS queda como hardening previo a multi-cuenta (ver `_exclusions.md`).
+**RLS:** el MVP hace scoping en capa de app (toda query filtra por `user_id` del JWT de Clerk).
+Postgres RLS queda como hardening previo a multi-cuenta (ver `_exclusions.md`).

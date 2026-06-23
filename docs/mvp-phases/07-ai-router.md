@@ -1,7 +1,9 @@
 # Phase 07: AI Router (Gemini + Anthropic)
 
 ## Objetivo
-Existe una capa de IA que rutea cada tarea al proveedor correcto: lectura de PDF a Gemini (barato), interpretación de intención a Anthropic, y registra modelo + costo de cada llamada.
+Completar la capa de IA iniciada en Phase 01 para rutear cada tarea al proveedor correcto:
+lectura de PDF a Gemini (barato), interpretación de intención a Anthropic, recap con modelo barato,
+y registro de modelo + costo de cada llamada.
 
 ## Stack y contexto
 - Lambda + Gemini API (visión/OCR) + Anthropic API (razonamiento/chat) + Secrets Manager
@@ -11,8 +13,8 @@ Existe una capa de IA que rutea cada tarea al proveedor correcto: lectura de PDF
 ## Archivos a crear
 | Archivo | Tipo | Descripción |
 |---|---|---|
-| `apps/api/src/lib/ai/router.ts` | nuevo | Decide proveedor por tarea; devuelve resultado + `{provider, model, cost}` |
-| `apps/api/src/lib/ai/providers/gemini.ts` | nuevo | Cliente Gemini (extracción de documentos) |
+| `apps/api/src/lib/ai/router.ts` | modificar | Decide proveedor por tarea; devuelve resultado + `{provider, model, cost}` |
+| `apps/api/src/lib/ai/providers/gemini.ts` | modificar | Cliente Gemini (extracción de documentos) |
 | `apps/api/src/lib/ai/providers/anthropic.ts` | nuevo | Cliente Anthropic (intención + chat) |
 | `apps/api/src/lib/ai/tasks.ts` | nuevo | Enum/config de tareas → proveedor (extract_document, interpret_intent, recap_memory) |
 | `apps/api/src/functions/ai-extract-test.ts` | nuevo | Endpoint de prueba: sube un PDF, devuelve datos estructurados |
@@ -26,8 +28,11 @@ Existe una capa de IA que rutea cada tarea al proveedor correcto: lectura de PDF
 - `router.run(task, input)` mapea la tarea a su proveedor vía `tasks.ts`.
 - `extract_document` → Gemini (OCR + estructura contra un esquema JSON definido).
 - `interpret_intent` → Anthropic (entender "factura para Sofía por diseño").
+- `recap_memory` → modelo barato configurable; no usar modelo caro salvo mala calidad medida.
 - Cada respuesta del router incluye `{ provider, model, cost }` para guardarlo aguas abajo.
 - Si un proveedor falla, fallback configurable (no obligatorio en MVP).
+- Todo prompt de extracción debe pedir JSON estricto y validar con schema en código antes de confiar.
+- Si `confidence_score` está bajo, pedir confirmación/corrección en UI/chat en vez de timbrar.
 
 ## NO construir en esta fase
 - El flujo completo de WhatsApp (→ Phase 08, que consume este router)
@@ -40,6 +45,7 @@ Existe una capa de IA que rutea cada tarea al proveedor correcto: lectura de PDF
 - [ ] La respuesta incluye costo estimado de la llamada
 - [ ] Cambiar el proveedor de una tarea en `tasks.ts` no requiere tocar el resto del código
 - [ ] Las keys se leen de Secrets Manager, no hardcodeadas
+- [ ] Una respuesta de IA con JSON inválido no rompe el flujo; queda error legible
 
 ## Dependencias
 Phase 00c. Keys de Gemini y Anthropic en Secrets Manager.
