@@ -1,16 +1,19 @@
 # Phase 06: Plomería de WhatsApp (entrada/salida)
 
 ## Objetivo
-El webhook de WhatsApp Cloud API recibe mensajes, los registra con idempotencia, y el sistema puede responder. Probado con un simple eco.
+El webhook de WhatsApp Cloud API recibe mensajes, valida el token/firma, registra eventos con
+idempotencia, los encola en SQS y un worker puede responder. Probado con un simple eco.
 
 ## Stack y contexto
-- Meta WhatsApp Cloud API + API Gateway + Lambda + BD (`messages`, `whatsapp_sessions`, `webhook_events`)
+- Meta WhatsApp Cloud API + API Gateway + Lambda ingest + SQS + Lambda worker + BD
+  (`messages`, `whatsapp_sessions`, `webhook_events`)
 - Lo que debe existir antes: Phase 00c
 
 ## Archivos a crear
 | Archivo | Tipo | Descripción |
 |---|---|---|
-| `apps/api/src/functions/whatsapp-webhook.ts` | nuevo | Verificación (GET) + recepción de mensajes (POST) |
+| `apps/api/src/functions/whatsapp-webhook.ts` | nuevo | Ingest: verificación (GET) + recepción (POST) + enqueue |
+| `apps/api/src/functions/whatsapp-worker.ts` | nuevo | Procesa eventos desde SQS y hace eco |
 | `apps/api/src/lib/whatsapp.ts` | nuevo | Wrapper: enviar mensaje, descargar media |
 | `apps/api/src/lib/messages.ts` | nuevo | Acceso a BD de `messages` y `whatsapp_sessions` |
 | `apps/api/src/lib/webhooks.ts` | nuevo | Idempotencia: registrar/checar `webhook_events` |
@@ -18,12 +21,14 @@ El webhook de WhatsApp Cloud API recibe mensajes, los registra con idempotencia,
 ## Archivos a modificar
 | Archivo | Cambio |
 |---|---|
-| `apps/api/template.yaml` | Ruta pública `/whatsapp/webhook` (GET verify + POST) |
+| `infra/template.yaml` | Ruta pública `/whatsapp/webhook`, SQS queue y worker |
 | `.env.local.example` | Token de WhatsApp, verify token, phone number id |
 
 ## Lógica clave
 - GET de verificación responde el `hub.challenge` de Meta.
-- POST: registrar `webhook_events` por `external_event_id` ANTES de procesar; si ya existe, ignorar.
+- POST: validar token/firma, registrar `webhook_events` por `(source, external_event_id)` ANTES
+  de procesar; si ya existe, responder 200 sin encolar.
+- Si es nuevo, encolar en SQS y responder rápido.
 - Resolver/crear `whatsapp_sessions` por `phone_number`, ligar al `user_id` si el número coincide con un emisor.
 - Guardar el mensaje entrante en `messages` (rol `user`), descargar media a S3 si hay PDF/imagen.
 - Eco: responder el mismo texto para validar ida y vuelta.
@@ -37,9 +42,11 @@ El webhook de WhatsApp Cloud API recibe mensajes, los registra con idempotencia,
 - [ ] Meta valida el webhook (GET con verify token pasa)
 - [ ] Mandar un mensaje de WhatsApp al número → llega y se guarda en `messages`
 - [ ] El bot responde el eco al WhatsApp del emisor
-- [ ] Mandar un PDF → se descarga y guarda en S3, con `media_url` en el mensaje
+- [ ] Mandar un PDF → se descarga y guarda en S3, con `media_s3_reference` en el mensaje
 - [ ] Reenviar el mismo evento (duplicado de Meta) → se ignora (idempotencia)
 - [ ] Un número desconocido no truena (sesión sin `user_id` ligado)
+- [ ] El POST público responde rápido aunque el worker tarde
+- [ ] Si el worker falla, SQS reintenta sin duplicar `messages`
 
 ## Dependencias
 Phase 00c. Cuenta de WhatsApp Business / Meta configurada con número de pruebas.

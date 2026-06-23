@@ -1,10 +1,12 @@
 # Phase 01: Onboarding fiscal del emisor
 
 ## Objetivo
-El emisor sube su Constancia de Situación Fiscal, la IA extrae sus datos fiscales, y se guarda su perfil fiscal + referencias del CSD en Secrets Manager. Ya puede emitir (datos listos para timbrar).
+El emisor sube su Constancia de Situación Fiscal, la IA extrae sus datos fiscales, y se crea
+su perfil fiscal + organización en Facturapi. El CSD se usa temporalmente y NO se conserva
+después del onboarding exitoso.
 
 ## Stack y contexto
-- Panel React (subida de archivo) + Lambda + AI Router (primer uso) + S3 + Secrets Manager
+- Panel React (subida de archivo) + Lambda + AI Router mínimo + S3 temporal + Secrets Manager
 - Facturapi: crear la organización emisora con sus certificados
 - Lo que debe existir antes: Phase 00c
 
@@ -13,9 +15,12 @@ El emisor sube su Constancia de Situación Fiscal, la IA extrae sus datos fiscal
 |---|---|---|
 | `apps/admin/src/pages/Onboarding.tsx` | nuevo | Wizard: subir CSF + CSD (.cer/.key/password) |
 | `apps/api/src/functions/onboarding-extract.ts` | nuevo | Recibe CSF → AI Router → datos fiscales propuestos |
-| `apps/api/src/functions/onboarding-save.ts` | nuevo | Guarda `user_fiscal_profiles` + sube CSD a S3/Secrets + crea org en Facturapi |
+| `apps/api/src/functions/onboarding-save.ts` | nuevo | Guarda `user_fiscal_profiles` + configura CSD en Facturapi + descarta CSD |
 | `apps/api/src/lib/fiscalProfiles.ts` | nuevo | Acceso a BD de perfiles fiscales |
-| `apps/api/src/lib/secrets.ts` | nuevo | Helper de Secrets Manager (guardar/leer ARN) |
+| `apps/api/src/lib/csdCertificates.ts` | nuevo | Metadata de CSD (`user_csd_certificates`) |
+| `apps/api/src/lib/secrets.ts` | nuevo | Helper de Secrets Manager para API keys externas |
+| `apps/api/src/lib/ai/router.ts` | nuevo | Interfaz mínima del router (`extract_document`) para no reescribir en Phase 07 |
+| `apps/api/src/lib/ai/providers/gemini.ts` | nuevo | Cliente mínimo Gemini para CSF |
 
 ## Archivos a modificar
 | Archivo | Cambio |
@@ -23,21 +28,26 @@ El emisor sube su Constancia de Situación Fiscal, la IA extrae sus datos fiscal
 | `apps/admin/src/App.tsx` | Redirigir a onboarding si `users.onboarding_completed = false` |
 
 ## Lógica clave
-- El CSD (.cer/.key/password) → S3 + Secrets Manager; en BD solo los ARN (`user_credentials_ref`).
+- El CSD (.cer/.key/password) se mantiene solo en memoria o S3 temporal cifrado durante el request/job.
+- Tras subirlo a Facturapi y validar, borrar archivo temporal o dejar lifecycle corto.
+- En BD guardar solo metadata en `user_csd_certificates`: serial, expiración, provider, status.
 - La extracción de la CSF usa `constancia_extractions` con `target_type = 'fiscal_profile'`.
 - Registrar `ai_provider`/`ai_model`/`extraction_cost` de la extracción.
 - Al completar, marcar `users.onboarding_completed = true`.
+- Guardar `facturapi_organization_id` y, si Facturapi requiere key por organización,
+  `facturapi_api_key_secret_arn` en `user_fiscal_profiles`.
 
 ## NO construir en esta fase
-- AI Router completo (aquí basta una llamada simple de extracción; el router formal es Phase 07)
+- AI Router completo para todas las tareas (aquí solo interfaz mínima + Gemini)
 - Clientes (→ Phase 02)
 - Cualquier timbrado real (→ Phase 05)
 
 ## Sanity checks
 - [ ] Subir una CSF real y ver los datos fiscales extraídos (RFC, razón social, régimen, CP)
 - [ ] Corregir un campo mal extraído antes de guardar
-- [ ] Tras guardar, `user_fiscal_profiles` tiene la fila y `user_credentials_ref` tiene ARN (no binarios)
-- [ ] El .cer/.key NO está en la BD ni en logs
+- [ ] Tras guardar, `user_fiscal_profiles` tiene la fila y `user_csd_certificates` tiene metadata
+- [ ] El .cer/.key/password NO está en la BD, Secrets Manager permanente ni logs
+- [ ] El objeto temporal de S3 se borra o tiene lifecycle corto confirmado
 - [ ] La organización se creó en Facturapi (modo test)
 - [ ] `onboarding_completed` queda en `true` y deja de redirigir
 

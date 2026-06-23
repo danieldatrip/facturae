@@ -24,12 +24,14 @@ Clerk autentica en el panel; las Lambdas verifican el JWT de Clerk; el panel tie
 ## Archivos a modificar
 | Archivo | Cambio |
 |---|---|
-| `apps/api/template.yaml` | Agregar authorizer + ruta `/me` |
+| `infra/template.yaml` | Agregar authorizer + ruta `/me` |
 | `.env.local.example` | Agregar claves de Clerk (publishable + secret) |
 
 ## Lógica clave
 - Al primer login, si no existe fila en `users` para ese `clerk_user_id`, crearla (upsert).
 - `withAuth` extrae `user_id` del JWT y TODA query posterior filtra por él.
+- Guardar `stripe_customer_id` vacío por ahora; se llena en Phase 10.
+- `user_id` interno de BD es el identificador de negocio; `clerk_user_id` solo es identidad externa.
 
 ## NO construir en esta fase
 - Onboarding fiscal del emisor (→ Phase 01)

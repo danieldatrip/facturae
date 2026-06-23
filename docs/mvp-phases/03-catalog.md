@@ -21,12 +21,14 @@ El emisor mantiene su lista de ítems facturables frecuentes, cada uno con su cl
 | Archivo | Cambio |
 |---|---|
 | `apps/admin/src/components/Layout.tsx` | Enlace a /catalog |
-| `apps/api/template.yaml` | Rutas `/catalog-items`, `/sat-search` |
+| `infra/template.yaml` | Rutas `/catalog-items`, `/sat-search` |
 
 ## Lógica clave
 - El buscador de claves consulta Facturapi en vivo; NO se replica el catálogo de 55k claves en RDS.
+- Debounce en frontend + cache corta en backend para búsquedas repetidas (reduce costo/latencia).
 - `catalog_items` guarda la clave elegida (`sat_product_key`, `sat_unit_key`), `tax_object` (ObjetoImp) y `item_type` (product/service, solo para filtrar en el panel).
 - `sat_key_validated_at` se setea al elegir la clave; si Facturapi la rechaza al timbrar (Phase 05), se maneja ese error.
+- Soft delete con `deleted_at`; no borrar histórico usado por facturas.
 
 ## NO construir en esta fase
 - Revalidación automática de claves por vigencia (ver `_exclusions.md`)
@@ -34,6 +36,7 @@ El emisor mantiene su lista de ítems facturables frecuentes, cada uno con su cl
 
 ## Sanity checks
 - [ ] Buscar "diseño" en el buscador devuelve claves SAT reales de Facturapi
+- [ ] Repetir la misma búsqueda en pocos segundos usa cache/debounce y no dispara llamadas innecesarias
 - [ ] Crear un ítem con su clave, unidad, precio y tax_object → aparece en la lista
 - [ ] Editar precio y ver el cambio persistido
 - [ ] Filtrar por tipo (producto/servicio) funciona

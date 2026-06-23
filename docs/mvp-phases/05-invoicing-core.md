@@ -17,21 +17,26 @@ El emisor puede crear una factura manualmente en el panel (eligiendo cliente + �
 | `apps/api/src/lib/invoices.ts` | nuevo | Acceso a BD + orquestación de timbrado |
 | `apps/api/src/lib/facturapi.ts` | nuevo | Wrapper de Facturapi (timbrar, descargar XML/PDF) |
 | `apps/api/src/lib/storage.ts` | nuevo | Wrapper de S3 (subir/firmar URL) |
+| `apps/api/src/lib/invoiceState.ts` | nuevo | Transiciones permitidas y errores recuperables |
 
 ## Archivos a modificar
 | Archivo | Cambio |
 |---|---|
 | `apps/admin/src/components/Layout.tsx` | Enlace a /invoices |
-| `apps/api/template.yaml` | Rutas `/invoices/*` |
+| `infra/template.yaml` | Rutas `/invoices/*` |
 
 ## Lógica clave (flujo de timbrado — reutilizable por WhatsApp después)
-1. Crear `invoice` con `status = 'draft'` + `invoice_items`.
+1. Crear `invoice` con `status = 'draft'` + `invoice_items` + `idempotency_key`.
 2. Verificar balance de créditos; si no hay, error legible y NO timbrar.
-3. Llamar Facturapi para timbrar → obtener `uuid_fiscal`, XML, PDF.
-4. Guardar XML/PDF en S3; en BD solo las referencias.
-5. `invoice.status = 'stamped'`, guardar snapshots de totales que devuelve Facturapi.
-6. `consumeCredit()` (Phase 04) dentro de la misma transacción lógica.
-7. Si Facturapi rechaza (clave fuera de vigencia, RFC, etc.) → guardar error, NO consumir crédito.
+3. En transacción SQL: pasar a `status = 'stamping'`, incrementar `stamping_attempts` y consumir
+   crédito idempotente para esa factura.
+4. Llamar Facturapi para timbrar → obtener `uuid_fiscal`, XML, PDF.
+5. Guardar XML/PDF en S3; en BD solo las referencias.
+6. `invoice.status = 'stamped'`, guardar snapshots de totales que devuelve Facturapi.
+7. Si Facturapi rechaza (clave fuera de vigencia, RFC, etc.) → `status = 'stamp_failed'`,
+   guardar `last_error_*` y reembolsar crédito idempotente.
+8. Si Facturapi timbra pero falla S3 o entrega → la factura sigue `stamped`; se registra error
+   operativo recuperable y NO se vuelve a timbrar.
 
 ## NO construir en esta fase
 - Flujo por WhatsApp (→ Phase 08)
@@ -43,7 +48,9 @@ El emisor puede crear una factura manualmente en el panel (eligiendo cliente + �
 - [ ] Descargar XML y PDF desde el detalle (vienen de S3)
 - [ ] El balance de créditos bajó en 1
 - [ ] Intentar timbrar sin créditos → error claro, no se crea factura timbrada
-- [ ] Forzar un error de Facturapi (clave inválida) → se guarda el error, no se consume crédito
+- [ ] Forzar un error de Facturapi (clave inválida) → se guarda el error y el crédito se reembolsa
+- [ ] Reintentar una factura ya `stamped` NO llama de nuevo a Facturapi
+- [ ] Reintentar una factura `stamp_failed` usa la misma factura/draft corregido, no crea duplicados invisibles
 - [ ] Refrescar y ver la factura persistida
 
 ## Dependencias

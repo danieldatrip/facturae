@@ -18,12 +18,14 @@ Registrar y rastrear el envío de cada factura (a quién, por qué canal, si lle
 |---|---|
 | `apps/api/src/functions/whatsapp-process.ts` | Al timbrar, registrar `invoice_recipients` (canal whatsapp) |
 | `apps/admin/src/pages/InvoiceDetail.tsx` | Botón "reenviar factura" + estado de entrega |
-| `apps/api/template.yaml` | Regla EventBridge → `cron-reminders` |
+| `infra/template.yaml` | Regla EventBridge → `cron-reminders` |
 
 ## Lógica clave
 - Cada vez que se envía una factura (WhatsApp o email), crear `invoice_recipients` con canal, destino, `sent_at`, status.
 - `reminders` permite programar avisos (ej. recordar enviar, o seguimiento); el cron los recorre por `scheduled_for`.
 - Reenvío manual desde el panel reutiliza `delivery.ts`.
+- Si el envío falla, guardar `last_error_message` y permitir reintento sin crear otra factura.
+- Registrar `external_message_id` cuando WhatsApp/email lo devuelva para rastrear entrega.
 
 ## NO construir en esta fase
 - Recordatorios de cobranza complejos (post-MVP)
@@ -34,6 +36,7 @@ Registrar y rastrear el envío de cada factura (a quién, por qué canal, si lle
 - [ ] Reenviar una factura desde el panel funciona y registra un nuevo envío
 - [ ] Programar un reminder y verlo dispararse al llegar su `scheduled_for`
 - [ ] Un envío fallido queda registrado con su status (no se pierde)
+- [ ] Reintentar entrega no vuelve a timbrar ni consume crédito
 - [ ] Scoping por `user_id`
 
 ## Dependencias

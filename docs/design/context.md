@@ -18,6 +18,8 @@
    receptor y cancelación sin construirlos.
 5. **Configuración como datos:** los planes viven en la tabla `plans`, no hardcodeados.
 6. **La realidad fiscal manda:** si el modelo no aguanta una regla del SAT, el modelo está mal.
+7. **Integraciones recuperables:** ningún flujo que toque Facturapi, S3, WhatsApp o Stripe asume
+   una transacción única. Todo debe poder reintentarse sin duplicar efectos.
 
 ---
 
@@ -50,7 +52,7 @@ pueden comprar paquetes sueltos. Cada factura timbrada consume un crédito.
 | **Emisor** (`users` + `user_fiscal_profiles`) | El usuario que factura. Sube su Constancia de Situación Fiscal al registrarse; de ahí salen su RFC, razón social y régimen. | NO es el cliente que recibe la factura. La CSF del emisor ≠ la constancia de un cliente. |
 | **Factura** (`invoices`) | El CFDI. Nace como borrador (`status=draft`) y al confirmar pasa a `stamped` con su UUID fiscal. | Un borrador NO es una tabla aparte ni un JSON efímero de sesión: es un `invoice` con estado draft, que sobrevive aunque el emisor se distraiga. |
 | **Cliente/Receptor** (`clients`) | El cliente del emisor a quien se le factura. Su RFC viene de un PDF en el chat o ya está guardado. | NO es el emisor. NO se confunde con `user_fiscal_profiles`. |
-| **Crédito** (`credit_packages` + `credit_transactions`) | El consumible que habilita timbrar. Modelo acumulable tipo Splice: la suscripción deposita, los paquetes suman, cada factura resta 1. | NO es un saldo único sin historial. El ledger (`credit_transactions`) es la fuente de verdad; el balance es derivado. |
+| **Crédito** (`credit_packages` + `credit_transactions`) | El consumible que habilita timbrar. Modelo acumulable tipo Splice: la suscripción deposita, los paquetes suman, cada factura resta 1. | NO es un saldo único sin historial. El ledger (`credit_transactions`) es la fuente de verdad; el balance disponible se deriva de buckets vigentes. |
 | **Memoria** (`user_memory`) | El recap por usuario (clientes conocidos, conceptos frecuentes) que viaja entre conversaciones y ahorra tokens. | NO es el estado efímero de la sesión de WhatsApp (eso es `whatsapp_sessions.context_data`). |
 
 **Patrón backbone — la cadena de trazabilidad:**
@@ -66,24 +68,26 @@ ledger de créditos) son los que sostienen la integridad del sistema.
 
 ### Dominio 1 — Cuenta del emisor
 **Lógica:** al registrarse (vía Clerk), el emisor sube su CSF y su CSD (Certificado de Sello
-Digital). La CSF la lee la IA para poblar el perfil fiscal; el CSD es lo que firma los
-timbrados. El CSD es material altamente sensible.
+Digital). La CSF la lee la IA para poblar el perfil fiscal; el CSD se usa para configurar
+Facturapi y después se descarta. El CSD es material altamente sensible, por eso el MVP no lo
+conserva de forma permanente.
 
 - `users` — grano: una fila = una cuenta de usuario. Ligada a Clerk por `clerk_user_id`.
 - `user_fiscal_profiles` — grano: una fila = un perfil fiscal (RFC) del emisor. Es 1:N con
   `users` y tiene `is_default` **a propósito**: el gancho para multi-RFC (persona física +
-  moral) y contadores, sin rediseñar.
-- `user_credentials_ref` — grano: una fila = el set de CSD de un perfil fiscal. **Solo guarda
-  ARN de Secrets Manager** (`cer_secret_arn`, `key_secret_arn`, `password_secret_arn`) más
-  metadata (serial, expiración). El binario y el password NUNCA tocan la BD. `certificate_expires_at`
-  habilita avisar antes de que venza un CSD (timbrados fallidos evitados).
+  moral) y contadores, sin rediseñar. Guarda referencias externas de Facturapi, no material CSD.
+- `user_csd_certificates` — grano: una fila = metadata del CSD activo o histórico de un perfil.
+  **No guarda `.cer`, `.key` ni password.** Solo serial, expiración, estado, proveedor y fecha de
+  subida a Facturapi. `certificate_expires_at` habilita avisar antes de que venza un CSD
+  (timbrados fallidos evitados).
 
 ### Dominio 2 — Clientes y catálogo
 **Lógica:** el emisor mantiene su base de clientes (receptores) y su lista de cosas que
 factura. Ambas son del usuario, no globales.
 
-- `clients` — grano: una fila = un cliente del emisor. UNIQUE `(user_id, rfc)`. `source`
-  distingue alta manual (panel) de alta por WhatsApp. Se valida contra el SAT vía Facturapi.
+- `clients` — grano: una fila = un cliente del emisor. UNIQUE parcial `(user_id, rfc)` solo para
+  clientes activos. `source` distingue alta manual (panel) de alta por WhatsApp. Se valida contra
+  el SAT vía Facturapi y se guarda `facturapi_customer_id` para no repetir datos fiscales al timbrar.
 - `catalog_items` — grano: una fila = un producto/servicio frecuente del emisor. **No es el
   catálogo del SAT.** El catálogo SAT (`c_ClaveProdServ`, 55k+ claves que cambian varias veces
   al año) vive en Facturapi, que valida y expone búsqueda; nosotros solo guardamos la clave
@@ -96,8 +100,9 @@ factura. Ambas son del usuario, no globales.
 conversacional ("con un sí basta"); no hay pantalla intermedia.
 
 - `invoices` — grano: una fila = una factura (en cualquier estado de su ciclo). `status`
-  incluye `draft` → `stamped` → (futuro) `cancelled`. Los totales son snapshot fiscal de
-  Facturapi. `source_message_id` da la trazabilidad al chat.
+  incluye `draft` → `stamping` → `stamped` / `stamp_failed` → (futuro) `cancelled`. Los totales
+  son snapshot fiscal de Facturapi. `source_message_id` da la trazabilidad al chat. Campos de
+  error e intento permiten recuperar fallas sin timbrar dos veces.
 - `invoice_items` — grano: una línea (concepto) de una factura. Referencia opcional a
   `catalog_items` (puede venir de un ítem guardado o ser ad-hoc).
 - `invoice_recipients` — grano: un envío de la factura (canal, destino, si llegó). Patrón
@@ -114,12 +119,14 @@ por expiración. La suscripción y los paquetes son ambos "grants" de créditos.
   de suscripción; `source` los distingue). `credits_remaining` + `expires_at` permiten consumo
   FIFO. Es el grant.
 - `credit_transactions` — grano: un movimiento (depósito o consumo). **Ledger inmutable,
-  fuente de verdad.** `balance_after` deja el saldo a cada paso.
+  fuente de verdad.** `balance_after` deja el saldo a cada paso e `idempotency_key` evita doble
+  consumo o doble depósito.
 - `payments` — grano: un pago de Stripe. Separado de los grants para no mezclar dinero con créditos.
 
 ### Dominio 5 — Conversación y memoria
 **Lógica:** WhatsApp consume tokens en cada lectura de chat. Para evitar releer todo, un cron
-resume periódicamente la conversación en un MD por usuario y archiva los mensajes viejos.
+resume periódicamente la conversación en un MD por usuario y archiva los mensajes viejos. Los
+mensajes de números desconocidos pueden aterrizar sin `user_id` hasta resolverse.
 
 - `whatsapp_sessions` — grano: una sesión/hilo de WhatsApp. `context_data` es estado efímero
   de la conversación en curso (no es la memoria persistente).
@@ -136,8 +143,9 @@ resume periódicamente la conversación en un MD por usuario y archiva los mensa
   permiten que sirva tanto al onboarding del emisor (su CSF) como al alta de un cliente. Guarda
   `ai_provider`/`ai_model`/`extraction_cost` para auditar costo y precisión por modelo.
 - `audit_logs` — grano: una acción sensible registrada (timbrado, cambio fiscal, pago).
-- `webhook_events` — grano: un evento externo entrante (WhatsApp/Stripe). UNIQUE
-  `external_event_id` = idempotencia. Sin FK: es zona de aterrizaje cruda.
+- `webhook_events` — grano: un evento externo entrante (WhatsApp/Stripe/Facturapi futuro).
+  UNIQUE `(source, external_event_id)` = idempotencia. Sin FK: es zona de aterrizaje cruda.
+  Primero se registra y luego se procesa vía worker/SQS.
 
 ---
 
@@ -147,7 +155,7 @@ resume periódicamente la conversación en un MD por usuario y archiva los mensa
 |---|---|---|
 | `users` | 1 | una cuenta de usuario |
 | `user_fiscal_profiles` | 1 | un RFC/perfil fiscal del emisor |
-| `user_credentials_ref` | 1 | el set de CSD (ARN) de un perfil |
+| `user_csd_certificates` | 1 | metadata del CSD de un perfil |
 | `clients` | 2 | un cliente/receptor del emisor |
 | `catalog_items` | 2 | un producto/servicio frecuente del emisor |
 | `invoices` | 3 | una factura (draft → stamped) |
@@ -173,9 +181,10 @@ resume periódicamente la conversación en un MD por usuario y archiva los mensa
 - **Ledger inmutable** (`credit_transactions`): nunca un saldo suelto; siempre historial con `balance_after`.
 - **Estados con trazabilidad** (`invoices.status`, `source_message_id`): el camino se reconstruye.
 - **Idempotencia de eventos externos** (`webhook_events`): registrar antes de procesar.
+- **Webhooks delgados + workers**: validar, guardar evento, encolar, responder; procesar fuera del request.
 - **Capa de abstracción para proveedores**: `auth/` (Clerk), `ai/` (router de modelos),
   wrappers de Facturapi/WhatsApp/Stripe. El código nunca llama al proveedor directo.
-- **Secretos fuera de la BD**: solo referencias (ARN), nunca material sensible.
+- **Secretos fuera de la BD**: API keys en Secrets Manager; CSD no persistente en el MVP.
 - **Cabecera + cumplimientos** (`invoices` + `invoice_recipients`): soporta parciales/reenvíos.
 - **Catálogo externo, referencia local** (`catalog_items` apunta a claves SAT en Facturapi).
 
@@ -185,8 +194,9 @@ resume periódicamente la conversación en un MD por usuario y archiva los mensa
 
 1. **Expiración del borrador:** el borrador es `invoice` con `status=draft` (decidido). Abierto:
    ¿caduca si no se confirma en X tiempo, o se queda indefinidamente?
-2. **Vigencia de créditos de suscripción:** `plans.credits_expire_days` la gobierna. Abierto:
-   ¿los créditos mensuales ruedan acumulándose (Splice puro) o expiran al fin del periodo?
+2. **Vigencia de créditos de suscripción:** `plans.credits_expire_days` la gobierna. Recomendación
+   MVP: créditos de suscripción expiran en 60-90 días para controlar pasivo; paquetes comprados
+   pueden tener vigencia más larga.
 3. **Precisión de Gemini en constancias mexicanas:** se mide con `ai_*` en `constancia_extractions`
    tras unos meses; decidir con datos si conviene escalar a Anthropic para ciertos casos.
 4. **Estados de `constancia_extractions`:** ¿hace falta más granularidad para correcciones
