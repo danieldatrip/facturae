@@ -48,13 +48,13 @@ reutilizable desde Lambda.
 - ORM avanzado (Drizzle/Prisma) hasta que el schema deje de moverse
 
 ## Sanity checks
-- [ ] Las 20 tablas existen en Postgres (`\dt` las lista)
-- [ ] Correr las migraciones desde cero en una BD limpia no da errores
-- [ ] `apps/api/src/lib/db.ts` conecta y hace `SELECT 1` exitoso
-- [ ] Los UNIQUE/índices parciales rechazan duplicados activos y permiten soft delete correcto
-- [ ] El trigger de `updated_at` actualiza al hacer UPDATE
-- [ ] `packages/shared/src/types.ts` tiene un tipo por tabla, sin inline
-- [ ] `webhook_events` permite el mismo `external_event_id` en fuentes distintas, pero no duplicado en la misma fuente
+- [x] Las 20 tablas existen en Postgres (`\dt` las lista)
+- [x] Correr las migraciones desde cero en una BD limpia no da errores
+- [x] `apps/api/src/lib/db.ts` conecta y hace `SELECT 1` exitoso
+- [x] Los UNIQUE/índices parciales rechazan duplicados activos y permiten soft delete correcto
+- [x] El trigger de `updated_at` actualiza al hacer UPDATE
+- [x] `packages/shared/src/types.ts` tiene un tipo por tabla, sin inline
+- [x] `webhook_events` permite el mismo `external_event_id` en fuentes distintas, pero no duplicado en la misma fuente
 
 ## Dependencias
 Phase 00a completa.
