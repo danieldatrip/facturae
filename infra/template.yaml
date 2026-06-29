@@ -18,6 +18,25 @@ Resources:
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      Auth:
+        Authorizers:
+          ClerkAuthorizer:
+            AuthorizerPayloadFormatVersion: "2.0"
+            EnableSimpleResponses: true
+            FunctionArn: !GetAtt ClerkAuthorizerFunction.Arn
+            Identity:
+              Headers:
+                - Authorization
+      CorsConfiguration:
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - OPTIONS
+        AllowOrigins:
+          - http://localhost:5173
+          - http://127.0.0.1:5173
       StageName: local
 
   HealthFunction:
@@ -43,6 +62,53 @@ Resources:
         Target: es2022
         OutExtension:
           - .js=.mjs
+
+  MeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../apps/api
+      Handler: src/functions/me.handler
+      Environment:
+        Variables:
+          CLERK_JWT_ISSUER: ""
+          DATABASE_URL: ""
+          DATABASE_SSL: "false"
+      Events:
+        MeRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /me
+            Method: GET
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/me.ts
+        Format: cjs
+        Minify: true
+        Sourcemap: true
+        Target: es2022
+
+  ClerkAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../apps/api
+      Handler: src/functions/authorizer.handler
+      Environment:
+        Variables:
+          CLERK_JWT_ISSUER: ""
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/authorizer.ts
+        Format: cjs
+        Minify: true
+        Sourcemap: true
+        Target: es2022    
 
 Outputs:
   HealthUrl:

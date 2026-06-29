@@ -91,6 +91,23 @@ export type User = {
   deleted_at: Date | null
 }
 
+export type MeResponse = {
+  user: Pick<
+    User,
+    | "id"
+    | "clerk_user_id"
+    | "stripe_customer_id"
+    | "phone_number"
+    | "email"
+    | "full_name"
+    | "status"
+    | "onboarding_completed"
+    | "preferred_language"
+    | "created_at"
+    | "updated_at"
+  >
+}
+
 export type UserFiscalProfile = {
   id: string
   user_id: string
