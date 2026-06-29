@@ -39,12 +39,12 @@ Clerk autentica en el panel; las Lambdas verifican el JWT de Clerk; el panel tie
 - Postgres RLS
 
 ## Sanity checks
-- [ ] Login con Clerk funciona en el panel
-- [ ] Logout funciona
-- [ ] Entrar a `/dashboard` sin sesión redirige a login
-- [ ] `GET /me` sin token → 401; con token válido → datos del usuario
-- [ ] Al primer login se crea automáticamente la fila en `users`
-- [ ] El panel usa solo `lib/auth/`, no importa Clerk en componentes sueltos
+- [x] Login con Clerk funciona en el panel
+- [x] Logout funciona
+- [x] Entrar a `/dashboard` sin sesión redirige a login
+- [x] `GET /me` sin token → 401; con token válido → datos del usuario
+- [x] Al primer login se crea automáticamente la fila en `users`
+- [x] El panel usa solo `lib/auth/`, no importa Clerk en componentes sueltos
 
 ## Dependencias
 Phase 00b completa (necesita la tabla `users`).
