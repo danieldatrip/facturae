@@ -21,7 +21,24 @@ packages/db/
 ## Requisitos
 
 - PostgreSQL 16 corriendo (local: `localhost:5432`).
-- La base de datos `facturae` debe existir. Para crearla:
+- O levantarlo con Docker para desarrollo local:
+
+  ```bash
+  docker run --name facturae-postgres \
+    -e POSTGRES_PASSWORD=postgres \
+    -e POSTGRES_DB=facturae \
+    -p 5432:5432 \
+    -d postgres:16-alpine
+  ```
+
+  Si el contenedor ya existe pero está apagado:
+
+  ```bash
+  docker start facturae-postgres
+  ```
+
+- La base de datos `facturae` debe existir. El comando de Docker anterior ya la crea; si usas
+  un Postgres existente, puedes crearla con:
 
   ```bash
   node -e "const pg=require('pg');(async()=>{const c=new pg.Client({connectionString:'postgresql://postgres@localhost:5432/postgres'});await c.connect();await c.query('CREATE DATABASE facturae');await c.end()})()"
@@ -31,7 +48,7 @@ packages/db/
   Ejemplo local:
 
   ```
-  DATABASE_URL=postgresql://postgres@localhost:5432/facturae
+  DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/facturae
   DATABASE_SSL=false
   ```
 
