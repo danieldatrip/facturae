@@ -32,6 +32,11 @@ idempotencia, los encola en SQS y un worker puede responder. Probado con un simp
 - Resolver/crear `whatsapp_sessions` por `phone_number`, ligar al `user_id` si el número coincide con un emisor.
 - Guardar el mensaje entrante en `messages` (rol `user`), descargar media a S3 si hay PDF/imagen.
 - Eco: responder el mismo texto para validar ida y vuelta.
+- **Probar el webhook público en el inner loop:** exponer `sam local start-api` (puerto 3000) a
+  internet con un túnel **ngrok** (`ngrok http 3000`) y registrar la URL HTTPS resultante como
+  Callback URL del webhook en el panel de Meta; como alternativa válida cuando el túnel no aplique,
+  desplegar a un stack de pruebas (`sam deploy`) y observar `sam logs` / CloudWatch. Ver la sección
+  de entorno de desarrollo (dev loop) en `_rules.md`.
 
 ## NO construir en esta fase
 - Extracción con IA (→ Phase 07)
@@ -39,6 +44,8 @@ idempotencia, los encola en SQS y un worker puede responder. Probado con un simp
 - Memoria / recap (→ Phase 09)
 
 ## Sanity checks
+- [ ] El túnel/exposición pública (ngrok → `sam local start-api`, o stack de pruebas desplegado)
+      expone el webhook local y Meta lo valida (GET verify) contra esa URL
 - [ ] Meta valida el webhook (GET con verify token pasa)
 - [ ] Mandar un mensaje de WhatsApp al número → llega y se guarda en `messages`
 - [ ] El bot responde el eco al WhatsApp del emisor

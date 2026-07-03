@@ -8,7 +8,10 @@ después del onboarding exitoso.
 ## Stack y contexto
 - Panel React (subida de archivo) + Lambda + AI Router mínimo + S3 temporal + Secrets Manager
 - Facturapi: crear la organización emisora con sus certificados
-- Lo que debe existir antes: Phase 00c
+- Lo que debe existir antes: Phase 00d (cuentas externas + fixtures de prueba: CSF real, CSD de
+  prueba, organización en Facturapi, Gemini key), Phase 00e (camino de timbrado ya validado contra
+  el sandbox de Facturapi) y Phase 00c. El CSD/CSF/keys vienen de los fixtures de 00d — ya NO se
+  recolectan en esta fase.
 
 ## Archivos a crear
 | Archivo | Tipo | Descripción |
@@ -52,7 +55,11 @@ después del onboarding exitoso.
 - [ ] `onboarding_completed` queda en `true` y deja de redirigir
 
 ## Dependencias
-Phase 00c. Requiere keys de Facturapi y de un proveedor de IA en Secrets Manager.
+Phase 00d, Phase 00e y Phase 00c. Las keys de Facturapi y del proveedor de IA, la CSF real, el CSD
+de prueba y la organización de Facturapi vienen de los fixtures de Phase 00d (en Secrets Manager).
+El manejo de errores de Facturapi en esta fase reutiliza la taxonomía documentada en
+`docs/design/facturapi-errors.md` (producida por Phase 00e), en lugar de inventar códigos nuevos.
 
 ## Tiempo estimado
-~3-4 horas de Claude Code
+~3-4 horas de Claude Code. El alta de cuentas externas y la preparación de fixtures (CSF, CSD de
+prueba, organización de Facturapi, keys) ya NO cuenta aquí: se movió a Phase 00d.
