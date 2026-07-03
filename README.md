@@ -76,6 +76,17 @@ Respuesta esperada:
 {"status":"ok"}
 ```
 
+## Cuentas externas y fixtures
+
+El MVP depende de cuentas en AWS, Facturapi, Clerk, Meta WhatsApp, Stripe, Google Gemini y
+Anthropic. La guia de alta de cada una y donde va cada llave esta en
+[docs/setup/external-accounts.md](docs/setup/external-accounts.md).
+
+- Las llaves de sandbox/test van en `.env.local` (gitignored); la plantilla es `.env.local.example`.
+- Las llaves reales (live) van en AWS Secrets Manager, nunca en el repo.
+- El material fiscal de prueba (CSF, CSD de prueba, tickets) vive en `fixtures/` (gitignored,
+  solo local); su inventario esta en la misma guia.
+
 ## Notas
 
 - `infra/template.yaml` es la unica fuente de infraestructura.
