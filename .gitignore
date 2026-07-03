@@ -15,3 +15,7 @@ logs
 # Build/cache
 coverage/
 *.tsbuildinfo
+
+# Fixtures fiscales locales (Phase 00d) — material sensible, nunca commitear.
+# Inventario y origen de cada fixture: docs/setup/external-accounts.md
+fixtures/
