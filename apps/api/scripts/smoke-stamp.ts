@@ -11,7 +11,11 @@
  *   npx tsx apps/api/scripts/smoke-stamp.ts                      # caso feliz
  *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-rfc       # RFC receptor malformado
  *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-product-key  # ClaveProdServ inexistente
- *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-uso       # régimen/uso CFDI incompatibles
+ *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-uso       # régimen 601 + uso D01 (OJO: sandbox NO lo rechaza)
+ *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-uso-616   # régimen 616 + uso G03 (OJO: sandbox NO lo rechaza)
+ *   npx tsx apps/api/scripts/smoke-stamp.ts --case=bad-uso-enum  # uso fuera del catálogo (sí rechaza: not_allowed)
+ *
+ * Taxonomía observada de errores: docs/design/facturapi-errors.md
  *
  * Lee FACTURAPI_API_KEY (test mode, sk_test_...) de .env.local en la raíz.
  * Caso feliz: timbra un CFDI 4.0 de ingreso mínimo, imprime el UUID fiscal y
@@ -91,7 +95,7 @@ const basePayload = {
   payment_method: 'PUE',
 };
 
-type ErrorCase = 'bad-rfc' | 'bad-product-key' | 'bad-uso';
+type ErrorCase = 'bad-rfc' | 'bad-product-key' | 'bad-uso' | 'bad-uso-616' | 'bad-uso-enum';
 
 function buildPayload(errorCase?: ErrorCase) {
   const p = structuredClone(basePayload);
@@ -104,6 +108,13 @@ function buildPayload(errorCase?: ErrorCase) {
       break;
     case 'bad-uso':
       p.use = 'D01'; // uso de persona física, incompatible con régimen 601 (moral)
+      break;
+    case 'bad-uso-616':
+      p.customer.tax_system = '616'; // sin obligaciones fiscales: solo admite uso S01
+      p.use = 'G03';
+      break;
+    case 'bad-uso-enum':
+      p.use = 'Z99'; // clave de uso CFDI inexistente en el catálogo del SAT
       break;
   }
   return p;
@@ -162,7 +173,7 @@ async function errorCase(name: ErrorCase): Promise<void> {
 }
 
 const caseArg = process.argv.find((a) => a.startsWith('--case='))?.slice('--case='.length);
-const validCases: ErrorCase[] = ['bad-rfc', 'bad-product-key', 'bad-uso'];
+const validCases: ErrorCase[] = ['bad-rfc', 'bad-product-key', 'bad-uso', 'bad-uso-616', 'bad-uso-enum'];
 
 if (!caseArg) {
   await happyPath();
