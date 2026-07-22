@@ -34,6 +34,12 @@ El emisor manda un PDF + mensaje por WhatsApp, la IA extrae los datos, el bot pi
 9. Ligar `invoices.source_message_id` al mensaje que originó la factura.
 10. Si llega otra solicitud mientras hay draft pendiente, pedir si desea cancelar/terminar la anterior.
 
+**Lógica clave (serialización por sesión):**
+- Todo el manejo de un mensaje entrante toma un lock pesimista sobre la fila de `whatsapp_sessions` del emisor: `SELECT ... FROM whatsapp_sessions WHERE id = $1 FOR UPDATE` al inicio de la transacción, sostenido hasta terminar de leer/mutar `pending_invoice_id` y el estado conversacional. SQS NO es FIFO: dos PDFs/mensajes casi simultáneos compiten por la misma fila; el lock los serializa para que no se pisen `pending_invoice_id` ni mezclen cliente/conceptos entre drafts. El segundo mensaje en entrar ve el estado ya actualizado (p. ej. draft pendiente) y aplica la regla del paso 10 ("draft en curso") en vez de crear uno paralelo.
+
+**Lógica clave (idempotencia de crédito al reusar Phase 05):**
+- El timbrado de este flujo reusa `consumeCreditForInvoice`/`refundCreditForInvoice` de Phase 05, que se versionan por **intento de timbrado** (`invoices.stamping_attempts`), no por factura. La `credit_transactions.idempotency_key` usa los formatos canónicos `consume:invoice:{invoiceId}:attempt:{stampingAttempts}` y `refund:invoice:{invoiceId}:attempt:{stampingAttempts}`. Confirmar "sí" sobre un draft, reintentar el MISMO intento o re-timbrar tras corregir un `stamp_failed` queda cubierto por esa idempotencia versionada (UNIQUE en `credit_transactions(idempotency_key)`): ni doble cobro ni bloqueo erróneo. Este flujo NO redefine la idempotencia; solo la consume.
+
 ## NO construir en esta fase
 - Memoria persistente entre conversaciones (→ Phase 09; aquí el matching usa solo `clients` existentes)
 - Recordatorios / reenvíos (→ Phase 11)
@@ -49,6 +55,7 @@ El emisor manda un PDF + mensaje por WhatsApp, la IA extrae los datos, el bot pi
 - [ ] `invoices.source_message_id` apunta al mensaje original
 - [ ] Una confirmación tardía no timbra un draft cancelado o ya timbrado
 - [ ] Dos PDFs seguidos no mezclan cliente/conceptos entre drafts
+- [ ] Dos mensajes/PDFs casi simultáneos se procesan serializados (lock `FOR UPDATE` sobre la fila de `whatsapp_sessions`): no se doble-crean ni se intercalan drafts, no se sobrescribe `pending_invoice_id` de forma inconsistente, y el segundo aplica la regla de "draft en curso" (paso 10) en vez de crear uno paralelo
 
 ## Dependencias
 Phases 05, 06, 07. Es la fase que integra el MVP.

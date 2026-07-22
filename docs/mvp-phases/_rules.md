@@ -8,6 +8,8 @@ App de facturación CFDI 4.0 por WhatsApp. El emisor manda un PDF (constancia/ti
 o un mensaje, la IA extrae los datos, se confirma en el chat y se timbra vía Facturapi.
 MVP fase 1 = un solo emisor por cuenta. Existe también un panel web admin (React).
 
+Glosario de términos fiscales: ver [_glossary.md](./_glossary.md).
+
 ## Stack (versiones exactas)
 - **Frontend (panel admin):** React 18 + Vite + TypeScript strict + Tailwind CSS v3 + shadcn/ui
 - **Backend:** AWS Lambda (Node.js 20 / TypeScript) + API Gateway (HTTP API)
@@ -36,6 +38,45 @@ facturae/
 `infra/template.yaml` es la única fuente de infraestructura. Las fases pueden crear/modificar
 handlers en `apps/api`, pero las rutas, permisos, buckets, secrets y schedules se declaran en `infra/`.
 
+## Orden de fases
+**Orden canónico de fases (implementar UNA por sesión, en este orden):**
+`00a → 00d → 00e → 00b → 00c → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12`
+
+00d (cuentas externas + fixtures de prueba) y 00e (smoke-stamp de una factura hardcodeada contra el sandbox
+de Facturapi) corren ANTES de 00b para desriesgar el camino fiscal antes de invertir en las ~20 tablas, auth
+y panel: si Facturapi no timbra el caso más simple, el resto del modelo no importa.
+
+## Entorno de desarrollo (dev loop)
+Dos bucles claramente separados. NO se despliega a AWS para iterar.
+
+**Inner loop (local, el 95% del trabajo):**
+- API: `sam local start-api -t infra/template.yaml --env-vars env.local.json` levanta los Lambda + API Gateway
+  en `localhost:3000` (requiere Docker corriendo).
+- BD: Postgres 16 en Docker (`docker compose up -d db`, expone `localhost:5432`). NUNCA se itera contra RDS.
+- Frontend: `npm run dev --workspace apps/admin` (Vite en `localhost:5173`, apunta al API local).
+- Config/secretos locales: `.env.local` (en `.gitignore`). El `sam local start-api` los inyecta vía
+  `env.local.json` / `--env-vars`.
+
+**Outer loop (cloud, solo al cerrar la fase):**
+- `sam build -t infra/template.yaml && sam deploy` despliega a AWS.
+- Validar con los sanity checks de la fase contra el stack desplegado y leer logs con `sam logs` / CloudWatch.
+
+**Migraciones (un solo runner, mismo SQL en local y cloud):**
+- `npm run db:migrate` aplica `packages/db/migrations/NNN_*.sql` en orden contra la BD apuntada por `DATABASE_URL`.
+- Local: `DATABASE_URL` viene de `.env.local` (Docker Postgres). Cloud: `DATABASE_URL`/credenciales se leen de
+  Secrets Manager; correr el runner apuntando a RDS al cerrar la fase. Ver `packages/db/README.md`.
+
+**Dónde vive cada secreto:**
+- **Local (`.env.local`):** `DATABASE_URL`, keys de Facturapi (sandbox), WhatsApp (token/verify token/phone
+  number id), Stripe (test), Gemini, Anthropic, Clerk. Todo de pruebas/sandbox.
+- **Cloud (Secrets Manager):** las MISMAS claves pero de los entornos reales; los Lambda las leen vía
+  `apps/api/src/lib/secrets.ts`. NUNCA secretos en BD ni en `.env` commiteado.
+
+**Túnel para webhooks (inner loop):** para probar el webhook público en el inner loop, exponer
+`sam local start-api` (puerto 3000) a internet con un túnel **ngrok** (`ngrok http 3000`) y registrar la URL
+HTTPS resultante como Callback URL en el panel de Meta/Stripe; como alternativa válida cuando el túnel no
+aplique, desplegar a un stack de pruebas (`sam deploy`) y observar `sam logs` / CloudWatch.
+
 ## Convenciones de código
 - Tablas en BD: minúsculas, plural, snake_case (`invoice_items`, no `InvoiceItems`)
 - Componentes React: PascalCase (`InvoiceCard.tsx`)
@@ -59,6 +100,12 @@ handlers en `apps/api`, pero las rutas, permisos, buckets, secrets y schedules s
 - Cuando haya soft delete, los UNIQUE de negocio deben ser índices parciales con `deleted_at IS NULL`
   o tener una ruta explícita de restauración.
 - Estados y enums se definen una sola vez en migraciones + `packages/shared/src/types.ts`.
+- **Schema-freeze (migraciones forward-only):** Phase 00b genera los tipos TS de TODAS las tablas y con eso
+  congela el schema. Las migraciones `001`–`006` DEBEN incluir desde el inicio toda columna que cualquier
+  fase posterior referencia (Phase 00b impone el contrato completo de columnas). Las migraciones son
+  **forward-only**: una migración ya commiteada/desplegada NUNCA se edita ni se reordena; todo cambio se hace
+  SIEMPRE con una migración nueva `NNN_*.sql`. En una BD fiscal no hay rollback destructivo: no se borran/
+  renombran columnas con datos; si hay que revertir, se escribe una migración de compensación hacia adelante.
 
 ## Reglas de secretos (crítico — app fiscal)
 - CSD del emisor (.cer/.key/password) → uso temporal para subirlo a Facturapi; NO se conserva
@@ -88,6 +135,14 @@ handlers en `apps/api`, pero las rutas, permisos, buckets, secrets y schedules s
 - Si el timbrado fue exitoso pero falló S3 o WhatsApp, la factura queda `stamped` con error operativo
   recuperable; no se vuelve a timbrar.
 - Guardar errores normalizados (`error_code`, `error_message`, `last_error_at`) en la entidad afectada.
+- **Corrección de montos CFDI:** todo cálculo fiscal (subtotal, IVA 16%, retenciones de ISR/IVA, total) se hace
+  con aritmética `numeric`, NUNCA `float`; tasas en `numeric(5,4)`, montos en `numeric(12,2)`.
+- Redondeo a 2 decimales (centavos de peso) por concepto/línea antes de sumar, siguiendo las reglas de redondeo
+  del SAT; no se redondea solo el gran total.
+- Facturapi es la autoridad del cálculo timbrado: tras timbrar, se RECONCILIAN los totales que Facturapi DEVUELVE
+  contra los que se enviaron. Si difieren más allá de la tolerancia de centavos, NO se marca `stamped` sin revisar;
+  se guarda como error recuperable (`last_error_*`). Los snapshots que se persisten (`invoices.total`, etc.) son
+  los DEVUELTOS por Facturapi.
 
 ## Manejo de errores
 - Siempre `try/catch`; nunca silenciar errores
