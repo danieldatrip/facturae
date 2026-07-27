@@ -3,6 +3,12 @@ export {
   AuthProvider,
   RequireAuth,
   SignInPanel,
+  SignUpPanel,
 } from "./components"
 
-export { useAuthenticatedFetch, useCurrentAccount } from "./hooks"
+export {
+  AccountProvider,
+  useAccount,
+  useAuthenticatedFetch,
+  useCurrentAccount,
+} from "./hooks"

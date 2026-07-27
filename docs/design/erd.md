@@ -49,6 +49,7 @@ user_csd_certificates [icon: lock, color: red] {
   user_fiscal_profile_id uuid fk
   provider enum
   certificate_serial string
+  certificate_sha256 string
   certificate_expires_at timestamp
   uploaded_to_provider_at timestamp
   status enum
@@ -402,6 +403,8 @@ users.id < audit_logs.user_id
 **UNIQUE / índices importantes**
 - `clients(user_id, rfc) WHERE deleted_at IS NULL` — un emisor no duplica clientes activos.
 - `user_fiscal_profiles(user_id) WHERE is_default = true AND deleted_at IS NULL` — un default activo.
+- `user_fiscal_profiles(upper(rfc)) WHERE deleted_at IS NULL` — en el MVP, un RFC activo pertenece a un solo emisor.
+- `user_csd_certificates(certificate_sha256) WHERE deleted_at IS NULL AND certificate_sha256 IS NOT NULL` — el mismo CSD no puede asociarse a dos emisores activos.
 - `invoices(user_fiscal_profile_id, series, folio) WHERE deleted_at IS NULL` — folio por perfil.
 - `user_memory(user_id)` — una sola memoria viva por usuario.
 - `webhook_events(source, external_event_id)` — idempotencia por proveedor.
@@ -413,7 +416,8 @@ users.id < audit_logs.user_id
 - `whatsapp_sessions.user_id` y `messages.user_id` pueden ser `NULL` para números desconocidos.
 - `source_message_id` solo existe cuando la factura nace de WhatsApp.
 - `payment_id`, `subscription_id`, `invoice_id` en créditos dependen del tipo de movimiento.
-- `user_fiscal_profile_id` y `client_id` en `constancia_extractions` son excluyentes según `target_type`.
+- `user_fiscal_profile_id` puede ser `NULL` durante la extracción inicial del onboarding fiscal; se
+  vincula al perfil al guardar. `client_id` solo se usa para extracciones de clientes.
 
 **Checks recomendados**
 - `credit_packages.credits_remaining >= 0`
@@ -422,8 +426,10 @@ users.id < audit_logs.user_id
 - `invoice_items.unit_price >= 0`
 - `catalog_items.unit_price >= 0`
 - `payments.amount >= 0`
-- `constancia_extractions.target_type = 'fiscal_profile'` exige `user_fiscal_profile_id`
-- `constancia_extractions.target_type = 'client'` exige `client_id`
+- `constancia_extractions.target_type = 'fiscal_profile'` exige `client_id IS NULL`; el perfil se
+  asocia después del onboarding cuando corresponde.
+- `constancia_extractions.target_type = 'client'` exige `client_id` y
+  `user_fiscal_profile_id IS NULL`
 
 **Derivados (no se capturan; son cálculo/cache)**
 - Balance disponible = suma de `credit_packages.credits_remaining` de buckets vigentes.

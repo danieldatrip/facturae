@@ -10,7 +10,7 @@ MVP fase 1 = un solo emisor por cuenta. Existe también un panel web admin (Reac
 
 ## Stack (versiones exactas)
 - **Frontend (panel admin):** React 18 + Vite + TypeScript strict + Tailwind CSS v3 + shadcn/ui
-- **Backend:** AWS Lambda (Node.js 20 / TypeScript) + API Gateway (HTTP API)
+- **Backend:** AWS Lambda (Node.js 24 / TypeScript) + API Gateway (HTTP API)
 - **BD:** PostgreSQL 16 compatible. MVP cloud: RDS PostgreSQL single-AZ o Aurora Serverless v2
   si el costo lo justifica (cliente: `pg`; evaluar Drizzle después de estabilizar el schema)
 - **Auth:** Clerk (panel y verificación de JWT en Lambda)

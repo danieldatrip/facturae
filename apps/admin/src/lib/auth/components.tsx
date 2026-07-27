@@ -2,6 +2,7 @@ import {
   ClerkProvider,
   RedirectToSignIn,
   SignIn,
+  SignUp,
   SignedIn,
   SignedOut,
   UserButton,
@@ -37,7 +38,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       afterSignOutUrl="/sign-in"
       publishableKey={clerkPublishableKey}
       signInUrl="/sign-in"
-      signUpUrl="/sign-in"
+      signUpUrl="/sign-up"
     >
       {children}
     </ClerkProvider>
@@ -62,7 +63,19 @@ export function SignInPanel() {
       forceRedirectUrl="/dashboard"
       path="/sign-in"
       routing="path"
-      signUpUrl="/sign-in"
+      signUpUrl="/sign-up"
+    />
+  )
+}
+
+export function SignUpPanel() {
+  return (
+    <SignUp
+      fallbackRedirectUrl="/dashboard"
+      forceRedirectUrl="/dashboard"
+      path="/sign-up"
+      routing="path"
+      signInUrl="/sign-in"
     />
   )
 }

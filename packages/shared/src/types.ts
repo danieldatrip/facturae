@@ -129,12 +129,77 @@ export type UserCsdCertificate = {
   user_fiscal_profile_id: string
   provider: CsdProvider
   certificate_serial: string | null
+  certificate_sha256: string | null
   certificate_expires_at: Date | null
   uploaded_to_provider_at: Date | null
   status: CsdStatus
   created_at: Date
   updated_at: Date
   deleted_at: Date | null
+}
+
+// ---------------------------------------------------------------------------
+// Phase 01 - Fiscal onboarding
+// ---------------------------------------------------------------------------
+export type FiscalAddressDraft = {
+  street: string
+  exterior: string
+  interior: string
+  neighborhood: string
+  city: string
+  municipality: string
+  state: string
+}
+
+export type FiscalProfileDraft = {
+  rfc: string
+  legal_name: string
+  tax_regime: string
+  postal_code: string
+  address: FiscalAddressDraft
+}
+
+export type FiscalExtractionResult = FiscalProfileDraft & {
+  confidence_score: number | null
+  missing_fields: string[]
+}
+
+export type OnboardingExtractResponse = {
+  extraction_id: string
+  data: FiscalExtractionResult
+}
+
+export type OnboardingSaveInput = FiscalProfileDraft & {
+  extraction_id: string
+}
+
+export type OnboardingSaveResponse = {
+  user_fiscal_profile_id: string
+  onboarding_completed: true
+}
+
+export type FacturapiCertificateMetadata = {
+  certificate_serial: string | null
+  certificate_expires_at: Date | null
+}
+
+export type DocumentExtraction = {
+  data: FiscalExtractionResult
+  provider: AiProvider
+  model: string
+  cost: string | null
+}
+
+export type MultipartFile = {
+  field_name: string
+  file_name: string
+  mime_type: string
+  contents: Uint8Array
+}
+
+export type MultipartFormData = {
+  fields: Record<string, string>
+  files: Record<string, MultipartFile>
 }
 
 // ---------------------------------------------------------------------------

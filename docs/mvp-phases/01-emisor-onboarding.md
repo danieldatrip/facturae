@@ -43,13 +43,16 @@ después del onboarding exitoso.
 - Cualquier timbrado real (→ Phase 05)
 
 ## Sanity checks
-- [ ] Subir una CSF real y ver los datos fiscales extraídos (RFC, razón social, régimen, CP)
-- [ ] Corregir un campo mal extraído antes de guardar
-- [ ] Tras guardar, `user_fiscal_profiles` tiene la fila y `user_csd_certificates` tiene metadata
-- [ ] El .cer/.key/password NO está en la BD, Secrets Manager permanente ni logs
-- [ ] El objeto temporal de S3 se borra o tiene lifecycle corto confirmado
-- [ ] La organización se creó en Facturapi (modo test)
-- [ ] `onboarding_completed` queda en `true` y deja de redirigir
+- [x] Subir una CSF real y ver los datos fiscales extraídos (RFC, razón social, régimen, CP)
+- [x] Corregir un campo mal extraído antes de guardar
+- [x] Tras guardar, `user_fiscal_profiles` tiene la fila y `user_csd_certificates` tiene metadata
+- [x] El .cer/.key/password NO está en la BD, Secrets Manager permanente ni logs
+- [x] El objeto temporal de S3 se borra o tiene lifecycle corto confirmado
+- [x] La organización se creó en Facturapi (modo test)
+- [x] `onboarding_completed` queda en `true` y deja de redirigir
+- [x] Se detectó un error de duplicación de organizaciones con mismo CSD y se corrigió.
+- [x] Se detectó un error de incapacidad de lograr regresar al sign-up después de la redirección del onboarding y se corrigió.
+- [x] Se detectó un error de incoherencia entre RFC de la CSF y del CSD y se corrigió.
 
 ## Dependencias
 Phase 00c. Requiere keys de Facturapi y de un proveedor de IA en Secrets Manager.

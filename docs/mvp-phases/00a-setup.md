@@ -7,7 +7,7 @@ con una estructura lista para crecer sin mover archivos después.
 ## Stack
 - Monorepo con workspaces npm (`apps/admin`, `apps/api`, `packages/db`, `packages/shared`)
 - `apps/admin`: React 18 + Vite + TypeScript + Tailwind v3 + shadcn/ui
-- `apps/api`: AWS SAM + Lambda Node.js 20 + TypeScript
+- `apps/api`: AWS SAM + Lambda Node.js 24 + TypeScript
 - `infra/template.yaml`: única fuente de IaC
 - Git + GitHub
 

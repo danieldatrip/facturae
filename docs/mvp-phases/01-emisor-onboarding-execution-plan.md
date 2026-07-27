@@ -1,6 +1,6 @@
 # Plan de ejecucion - Phase 01: Onboarding fiscal del emisor
 
-Estado: listo para arrancar implementacion en el siguiente prompt.
+Estado: completada y validada en local.
 
 Este documento convierte `01-emisor-onboarding.md` en un plan operativo. La fase termina cuando
 un usuario autenticado con `onboarding_completed = false` puede completar su alta fiscal desde el
@@ -20,7 +20,8 @@ guardar perfil fiscal + metadata del certificado y quedar desbloqueado para el d
 8. El backend guarda:
    - `user_fiscal_profiles`: perfil fiscal default, `facturapi_organization_id`,
      `facturapi_api_key_secret_arn`, `facturapi_mode = 'test'`.
-   - `user_csd_certificates`: solo metadata del CSD (`serial`, expiracion, provider, status).
+   - `user_csd_certificates`: solo metadata del CSD (`serial`, huella SHA-256, expiracion,
+     provider, status).
    - `constancia_extractions`: datos extraidos, provider/model/costo si esta disponible.
    - `users.onboarding_completed = true`.
 9. El CSD no queda en BD, logs, Secrets Manager permanente ni S3 permanente.
@@ -306,4 +307,3 @@ objetivo es probar el flujo completo sin poner en riesgo material fiscal product
 - Gemini API: document understanding y structured outputs:
   `https://ai.google.dev/gemini-api/docs/document-processing`
   `https://ai.google.dev/gemini-api/docs/structured-output`
-
