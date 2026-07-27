@@ -77,8 +77,9 @@ conserva de forma permanente.
   `users` y tiene `is_default` **a propósito**: el gancho para multi-RFC (persona física +
   moral) y contadores, sin rediseñar. Guarda referencias externas de Facturapi, no material CSD.
 - `user_csd_certificates` — grano: una fila = metadata del CSD activo o histórico de un perfil.
-  **No guarda `.cer`, `.key` ni password.** Solo serial, expiración, estado, proveedor y fecha de
-  subida a Facturapi. `certificate_expires_at` habilita avisar antes de que venza un CSD
+  **No guarda `.cer`, `.key` ni password.** Solo serial, huella SHA-256, expiración, estado,
+  proveedor y fecha de subida a Facturapi. La huella permite impedir que el mismo CSD activo se
+  asocie a otro emisor sin conservar el certificado. `certificate_expires_at` habilita avisar antes de que venza un CSD
   (timbrados fallidos evitados).
 
 ### Dominio 2 — Clientes y catálogo

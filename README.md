@@ -4,7 +4,7 @@ MVP de facturacion CFDI 4.0 por WhatsApp, con panel admin en React y backend ser
 
 ## Requisitos locales
 
-- Node.js 20+ (actualmente probado con Node 25 local)
+- Node.js 24+ (actualmente probado con Node 25 local)
 - npm
 - Docker Desktop corriendo
 - AWS SAM CLI

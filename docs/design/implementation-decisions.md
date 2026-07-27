@@ -11,7 +11,7 @@ liderará un perfil fuerte en Python/SQL/Data Engineering que todavía no domina
 | Área | Decisión MVP | Por qué |
 |---|---|---|
 | Frontend | React 18 + Vite + TypeScript strict + Tailwind v3 + shadcn/ui | Stack común, rápido, suficiente para panel admin. |
-| Backend | AWS Lambda Node.js 20 + TypeScript | Encaja con webhooks y bajo tráfico inicial. |
+| Backend | AWS Lambda Node.js 24 + TypeScript | Encaja con webhooks y bajo tráfico inicial. |
 | Base de datos | PostgreSQL 16 compatible. MVP cloud: RDS PostgreSQL single-AZ o Aurora Serverless v2 solo si el costo inicial lo justifica. | Evita pagar Aurora provisionado antes de validar tracción. SQL queda portable para migrar a Aurora después. |
 | Cliente DB | `pg` | Menos magia que un ORM durante el diseño inicial; más cercano a tu experiencia SQL. |
 | IaC | AWS SAM en `infra/template.yaml` | Una sola fuente de infraestructura. |
