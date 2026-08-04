@@ -1,4 +1,5 @@
 import type {
+  ClientSaveInput,
   FacturapiCertificateMetadata,
   FiscalProfileDraft,
 } from "shared/types"
@@ -81,15 +82,18 @@ async function getCachedFacturapiUserKey(): Promise<string> {
   }
 }
 
+// Sin `apiKey` usa la user key (endpoints /organizations); las llamadas a
+// /customers e /invoices requieren la API key de la organizacion del emisor.
 async function facturapiRequest(
   path: string,
   init: RequestInit = {},
+  apiKey?: string,
 ): Promise<unknown> {
   const headers = new Headers(init.headers)
 
   headers.set(
     "authorization",
-    `Bearer ${await getCachedFacturapiUserKey()}`,
+    `Bearer ${apiKey ?? (await getCachedFacturapiUserKey())}`,
   )
 
   const response = await fetch(`${facturapiBaseUrl}${path}`, {
@@ -212,6 +216,64 @@ export async function uploadFacturapiCertificate(
       ? parseDate(certificate.expires_at)
       : null,
   }
+}
+
+// Crear/actualizar el customer en Facturapi ES la validacion contra el SAT:
+// si los datos fiscales del receptor no cuadran, Facturapi responde 4xx con
+// mensaje en espanol (ver docs/design/facturapi-errors.md).
+//
+// Limitacion verificada contra el sandbox (2026-08-04): el PUT de customers es
+// parcial y Facturapi conserva el email anterior aunque se envie null o "" —
+// un email no se puede limpiar, solo reemplazar. La BD es la fuente de verdad
+// del cliente; ninguna fase debe usar el email almacenado en el customer de
+// Facturapi como destino de entrega.
+function customerPayload(draft: ClientSaveInput): Record<string, unknown> {
+  return {
+    legal_name: draft.legal_name.trim(),
+    tax_id: draft.rfc.trim().toUpperCase(),
+    tax_system: draft.tax_regime.trim(),
+    email: optionalText(draft.email),
+    address: {
+      zip: draft.postal_code.trim(),
+    },
+  }
+}
+
+export async function createFacturapiCustomer(
+  organizationApiKey: string,
+  draft: ClientSaveInput,
+): Promise<string> {
+  const response = await facturapiRequest(
+    "/customers",
+    {
+      body: JSON.stringify(customerPayload(draft)),
+      headers: {
+        "content-type": "application/json",
+      },
+      method: "POST",
+    },
+    organizationApiKey,
+  )
+
+  return requireResponseString(response, "id")
+}
+
+export async function updateFacturapiCustomer(
+  organizationApiKey: string,
+  customerId: string,
+  draft: ClientSaveInput,
+): Promise<void> {
+  await facturapiRequest(
+    `/customers/${customerId}`,
+    {
+      body: JSON.stringify(customerPayload(draft)),
+      headers: {
+        "content-type": "application/json",
+      },
+      method: "PUT",
+    },
+    organizationApiKey,
+  )
 }
 
 export async function getFacturapiOrganizationTestApiKey(

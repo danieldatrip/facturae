@@ -225,6 +225,37 @@ export type Client = {
   deleted_at: Date | null
 }
 
+// Catalogo SAT c_UsoCFDI vigente, capturado verbatim del propio Facturapi
+// (docs/design/facturapi-errors.md, error not_allowed sobre "use").
+export const CFDI_USE_VALUES = [
+  "G01", "G02", "G03",
+  "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08",
+  "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10",
+  "S01", "CP01", "CN01", "P01",
+] as const
+
+export type CfdiUse = (typeof CFDI_USE_VALUES)[number]
+
+// Phase 02 - CRUD de clientes en el panel.
+// Los campos opcionales viajan como string vacio y se guardan como NULL en BD.
+export type ClientSaveInput = {
+  rfc: string
+  legal_name: string
+  tax_regime: string
+  postal_code: string
+  default_cfdi_use: string
+  email: string
+  whatsapp_number: string
+}
+
+export type ClientResponse = {
+  client: Client
+}
+
+export type ClientsListResponse = {
+  clients: Client[]
+}
+
 export type CatalogItem = {
   id: string
   user_id: string

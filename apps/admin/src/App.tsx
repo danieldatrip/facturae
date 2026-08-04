@@ -16,6 +16,8 @@ import {
   RequireAuth,
   useAccount,
 } from "@/lib/auth"
+import { ClientForm } from "@/pages/ClientForm"
+import { Clients } from "@/pages/Clients"
 import { Dashboard } from "@/pages/Dashboard"
 import { Onboarding } from "@/pages/Onboarding"
 import { SignIn } from "@/pages/SignIn"
@@ -92,6 +94,9 @@ function App() {
               <Route element={<Layout />}>
                 <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/clients" element={<Clients />} />
+                <Route path="/clients/new" element={<ClientForm />} />
+                <Route path="/clients/:id/edit" element={<ClientForm />} />
               </Route>
             </Route>
 
