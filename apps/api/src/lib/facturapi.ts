@@ -222,18 +222,17 @@ export async function uploadFacturapiCertificate(
 // si los datos fiscales del receptor no cuadran, Facturapi responde 4xx con
 // mensaje en espanol (ver docs/design/facturapi-errors.md).
 //
-// El PUT de customers es una actualizacion PARCIAL (campos omitidos se
-// conservan); en updates los opcionales vacios se envian como null para que
-// Facturapi los limpie en lugar de retener el valor anterior.
-function customerPayload(
-  draft: ClientSaveInput,
-  clearOmittedFields: boolean,
-): Record<string, unknown> {
+// Limitacion verificada contra el sandbox (2026-08-04): el PUT de customers es
+// parcial y Facturapi conserva el email anterior aunque se envie null o "" —
+// un email no se puede limpiar, solo reemplazar. La BD es la fuente de verdad
+// del cliente; ninguna fase debe usar el email almacenado en el customer de
+// Facturapi como destino de entrega.
+function customerPayload(draft: ClientSaveInput): Record<string, unknown> {
   return {
     legal_name: draft.legal_name.trim(),
     tax_id: draft.rfc.trim().toUpperCase(),
     tax_system: draft.tax_regime.trim(),
-    email: optionalText(draft.email) ?? (clearOmittedFields ? null : undefined),
+    email: optionalText(draft.email),
     address: {
       zip: draft.postal_code.trim(),
     },
@@ -247,7 +246,7 @@ export async function createFacturapiCustomer(
   const response = await facturapiRequest(
     "/customers",
     {
-      body: JSON.stringify(customerPayload(draft, false)),
+      body: JSON.stringify(customerPayload(draft)),
       headers: {
         "content-type": "application/json",
       },
@@ -267,7 +266,7 @@ export async function updateFacturapiCustomer(
   await facturapiRequest(
     `/customers/${customerId}`,
     {
-      body: JSON.stringify(customerPayload(draft, true)),
+      body: JSON.stringify(customerPayload(draft)),
       headers: {
         "content-type": "application/json",
       },
