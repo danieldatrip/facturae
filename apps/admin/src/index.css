@@ -1,53 +1,38 @@
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/jetbrains-mono";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tema Facturae — sunflower-gold sobre crema (Fraunces + Inter + JetBrains Mono).
+ * Los tokens de marca (hex) viven en tailwind.config.js; aquí solo se remapean
+ * las variables HSL de shadcn/ui para que sus componentes hereden el tema.
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --radius: 0.625rem;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --background: 48 100% 99%; /* surface #fffefb */
+    --foreground: 41 89% 7%; /* ink #221802 */
+    --card: 44 63% 92%; /* cream #f7f0dc */
+    --card-foreground: 41 89% 7%;
+    --popover: 48 100% 99%;
+    --popover-foreground: 41 89% 7%;
+    --primary: 41 89% 7%; /* botón "ink" del brandbook */
+    --primary-foreground: 44 92% 95%; /* sunflower-50 */
+    --secondary: 44 63% 92%; /* cream */
+    --secondary-foreground: 41 89% 7%;
+    --muted: 44 70% 95%; /* cream-2 #fbf6e8 */
+    --muted-foreground: 45 21% 49%; /* ink-muted #988b64 */
+    --accent: 42 91% 60%; /* sunflower-400 #f6be3c */
+    --accent-foreground: 41 89% 7%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 44 92% 95%;
+    --border: 43 53% 84%; /* rule #ece0c2 */
+    --input: 43 53% 84%;
+    --ring: 42 91% 50%; /* sunflower-500 */
+    --radius: 0.75rem;
   }
 
   * {
@@ -55,10 +40,48 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-shell font-sans text-ink antialiased;
+    font-size: 15px;
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
   }
 
-  html {
-    @apply font-sans;
+  ::selection {
+    @apply bg-sunflower-200;
+  }
+}
+
+@layer utilities {
+  /* textura de puntos del brandbook (fondo shell) */
+  .bg-texture-dots {
+    background-image: radial-gradient(rgba(196, 139, 9, 0.13) 1.1px, transparent 1.3px);
+    background-size: 15px 15px;
+    background-position: -2px -2px;
+  }
+
+  /* textura sobre superficies accent (cards lead, banners) */
+  .bg-texture-dots-accent {
+    background-image: radial-gradient(rgba(74, 52, 2, 0.14) 1.2px, transparent 1.4px);
+    background-size: 15px 15px;
+    background-position: -3px -3px;
+  }
+
+  /* scrollbar cálido del mockup */
+  .scroll-warm::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .scroll-warm::-webkit-scrollbar-thumb {
+    background: #e3d6b6;
+    border-radius: 999px;
+    border: 3px solid #fffefb;
+  }
+  .scroll-warm::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* "Fraunces" itálica dorada para énfasis de marca */
+  .italic-gold {
+    @apply font-serif italic font-medium text-sunflower-600;
   }
 }
