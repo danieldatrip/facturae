@@ -62,9 +62,11 @@ Resources:
           - Authorization
           - Content-Type
         AllowMethods:
+          - DELETE
           - GET
           - OPTIONS
           - POST
+          - PUT
         AllowOrigins:
           - http://localhost:5173
           - http://127.0.0.1:5173
@@ -211,6 +213,75 @@ Resources:
       BuildProperties:
         EntryPoints:
           - src/functions/onboarding-save.ts
+        Format: cjs
+        Minify: true
+        Sourcemap: true
+        Target: es2022
+
+  ClientsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../apps/api
+      Handler: src/functions/clients.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          CLERK_JWT_ISSUER: ""
+          DATABASE_URL: ""
+          DATABASE_SSL: "false"
+          FACTURAE_AWS_REGION: ""
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:facturae/users/*/facturapi/organizations/*/test-api-key-*"
+      Events:
+        ClientsListRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /clients
+            Method: GET
+        ClientsCreateRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /clients
+            Method: POST
+        ClientsGetRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /clients/{id}
+            Method: GET
+        ClientsUpdateRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /clients/{id}
+            Method: PUT
+        ClientsDeleteRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Auth:
+              Authorizer: ClerkAuthorizer
+            Path: /clients/{id}
+            Method: DELETE
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/functions/clients.ts
         Format: cjs
         Minify: true
         Sourcemap: true

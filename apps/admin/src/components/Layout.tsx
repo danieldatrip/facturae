@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/dashboard", icon: Gauge, label: "Inicio", enabled: true },
-  { href: "/clients", icon: Users, label: "Clientes", enabled: false },
+  { href: "/clients", icon: Users, label: "Clientes", enabled: true },
   { href: "/catalog", icon: Package, label: "Catalogo", enabled: false },
   { href: "/invoices", icon: ReceiptText, label: "Facturas", enabled: false },
   { href: "/credits", icon: WalletCards, label: "Creditos", enabled: false },

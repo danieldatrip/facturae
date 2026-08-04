@@ -69,6 +69,26 @@ export function getGeminiApiKey(): Promise<string> {
   )
 }
 
+export async function getOrganizationApiKey(
+  secretArn: string,
+): Promise<string> {
+  const response = await secretsManager.send(
+    new GetSecretValueCommand({
+      SecretId: secretArn,
+    }),
+  )
+
+  const secretValue = response.SecretString?.trim()
+
+  if (!secretValue) {
+    throw new Error(
+      "El secreto de la organizacion de Facturapi no contiene texto.",
+    )
+  }
+
+  return secretValue
+}
+
 export async function storeOrganizationTestApiKey(
   userId: string,
   organizationId: string,
